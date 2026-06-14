@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아티팩트 정리 보드</title>
+  <style>
+    :root {
+      --panel: #20242d;
+      --line: #3a4250;
+      --text: #f3f5f8;
+      --muted: #a7b0be;
+      --accent: #ff7a35;
+      --normal: #aeb6c2;
+      --magic: #46a2ff;
+      --rare: #c985ff;
+      --unique: #ffcf4a;
+      --legend: #ff8f3f;
+      --mythic: #ff4d5f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 122, 53, 0.12), transparent 28rem),
+        linear-gradient(135deg, #111318 0%, #191d24 45%, #101216 100%);
+      font-family: "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 132px minmax(320px, 520px) minmax(360px, 1fr);
+      gap: 20px;
+      width: min(1440px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 22px;
+    }
+
+    .filters,
+    .catalog,
+    .board-wrap {
+      min-height: 0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(32, 36, 45, 0.92);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+    }
+
+    .filters {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 8px;
+    }
+
+    .filter-btn {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-left-width: 5px;
+      border-radius: 6px;
+      color: var(--text);
+      background: #181b22;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .filter-btn:hover {
+      transform: translateY(-1px);
+      background: #222733;
+    }
+
+    .filter-btn.active {
+      border-color: currentColor;
+      background: #2d3441;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .filter-btn[data-rarity="normal"] { color: var(--normal); }
+    .filter-btn[data-rarity="magic"] { color: var(--magic); }
+    .filter-btn[data-rarity="rare"] { color: var(--rare); }
+    .filter-btn[data-rarity="unique"] { color: var(--unique); }
+    .filter-btn[data-rarity="legend"] { color: var(--legend); }
+    .filter-btn[data-rarity="mythic"] { color: var(--mythic); }
+    .filter-btn[data-rarity="all"] { color: #f3f5f8; }
+
+    .trash-zone {
+      display: grid;
+      place-items: center;
+      gap: 6px;
+      min-height: 86px;
+      margin-top: 8px;
+      border: 2px dashed rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      color: var(--muted);
+      background: #181b22;
+      text-align: center;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+
+    .trash-zone.over {
+      border-color: #ff4d5f;
+      color: #fff;
+      background: rgba(255, 77, 95, 0.18);
+    }
+
+    .trash-icon {
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .trash-label {
+      font-size: 12px;
+      line-height: 1.25;
+    }
+
+    .catalog {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 14px;
+      padding: 14px;
+      border-radius: 8px;
+    }
+
+    .search-box {
+      padding: 14px;
+      border: 10px solid #ee1d2b;
+      border-radius: 4px;
+      background: #f7f7f7;
+    }
+
+    .search-box input {
+      width: 100%;
+      height: 48px;
+      padding: 0 14px;
+      border: 1px solid #c9ced8;
+      border-radius: 4px;
+      outline: none;
+      color: #15171c;
+      background: white;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255, 122, 53, 0.18);
+    }
+
+    .result-box {
+      min-height: 0;
+      padding: 14px;
+      border: 10px solid #1947ff;
+      border-radius: 4px;
+      background: #f7f7f7;
+      overflow: hidden;
+    }
+
+    .result-box.file-over {
+      background: #fff4e8;
+      border-color: var(--accent);
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+      align-content: start;
+      gap: 10px;
+      height: 100%;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .artifact {
+      display: grid;
+      gap: 6px;
+      place-items: center;
+      min-width: 0;
+      padding: 8px 6px;
+      border: 1px solid #2d3440;
+      border-radius: 7px;
+      color: #12151b;
+      background: white;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .artifact:active {
+      cursor: grabbing;
+    }
+
+    .artifact.selected {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .artifact-icon {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border: 2px solid currentColor;
+      border-radius: 6px;
+      color: var(--rarity);
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.45), rgba(0, 0, 0, 0.12)),
+        var(--rarity-soft);
+      font-size: 24px;
+      font-weight: 800;
+      overflow: hidden;
+    }
+
+    .artifact-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .artifact-name {
+      width: 100%;
+      color: #141820;
+      font-size: 12px;
+      line-height: 1.2;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    .board-wrap {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 8px;
+    }
+
+    .board-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+    }
+
+    .board-title {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .board-title strong {
+      font-size: 20px;
+      color: var(--accent);
+    }
+
+    .board-title span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tool-btn {
+      min-width: 76px;
+      height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--text);
+      background: #181b22;
+      cursor: pointer;
+    }
+
+    .tool-btn:hover {
+      background: #252b35;
+    }
+
+    .board {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(48px, 1fr));
+      grid-auto-rows: minmax(62px, 1fr);
+      gap: 8px;
+      min-height: 620px;
+      padding: 12px;
+      border: 2px solid rgba(255, 122, 53, 0.55);
+      border-radius: 8px;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        #0f1217;
+      background-size: 32px 32px;
+      overflow: auto;
+    }
+
+    .slot {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      min-height: 62px;
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .slot.over {
+      border-color: var(--accent);
+      background: rgba(255, 122, 53, 0.16);
+    }
+
+    .slot .artifact {
+      width: 100%;
+      height: 100%;
+      color: var(--text);
+      background: #1b2028;
+    }
+
+    .slot .artifact-name {
+      display: none;
+    }
+
+    .board-hole {
+      min-height: 62px;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      color: #53606f;
+      align-self: start;
+      padding: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .app {
+        grid-template-columns: 1fr;
+        min-height: auto;
+      }
+
+      .filters {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .board {
+        min-height: 460px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="filters" aria-label="등급 필터">
+      <button class="filter-btn" data-rarity="normal">노말</button>
+      <button class="filter-btn" data-rarity="magic">매직</button>
+      <button class="filter-btn" data-rarity="rare">레어</button>
+      <button class="filter-btn" data-rarity="unique">유니크</button>
+      <button class="filter-btn" data-rarity="legend">전설</button>
+      <button class="filter-btn" data-rarity="mythic">신화</button>
+      <button class="filter-btn active" data-rarity="all">전체</button>
+      <div id="trashZone" class="trash-zone" aria-label="아티팩트 삭제">
+        <div class="trash-icon">DEL</div>
+        <div class="trash-label">여기에 놓으면 삭제</div>
+      </div>
+    </aside>
+
+    <section class="catalog" aria-label="아티팩트 찾기">
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="아티팩트 검색" autocomplete="off">
+      </div>
+      <div id="resultBox" class="result-box">
+        <div id="resultGrid" class="result-grid"></div>
+      </div>
+    </section>
+
+    <section class="board-wrap" aria-label="아티팩트 배치">
+      <div class="board-toolbar">
+        <div class="board-title">
+          <strong>아티팩트 배치 보드</strong>
+          <span>검색 결과에서 끌어다 오른쪽 칸에 올려놓기</span>
+        </div>
+        <div class="toolbar-actions">
+          <button id="clearBoard" class="tool-btn">초기화</button>
+        </div>
+      </div>
+      <div id="board" class="board"></div>
+    </section>
+  </main>
+
+  <script>
+    const rarityStyle = {
+      normal: ["#aeb6c2", "#edf0f4"],
+      magic: ["#46a2ff", "#e6f3ff"],
+      rare: ["#c985ff", "#f3e7ff"],
+      unique: ["#ffcf4a", "#fff4ce"],
+      legend: ["#ff8f3f", "#ffe9d9"],
+      mythic: ["#ff4d5f", "#ffe0e4"]
+    };
+
+    const baseArtifacts = [];
+
+    const STORAGE_ARTIFACTS = "artifact-library";
+    const STORAGE_BOARD = "artifact-board";
+    const STORAGE_NAMES = "artifact-name-overrides";
+    const BOARD_HOLES = new Set([3, 4, 5]);
+    const searchInput = document.querySelector("#searchInput");
+    const resultBox = document.querySelector("#resultBox");
+    const resultGrid = document.querySelector("#resultGrid");
+    const board = document.querySelector("#board");
+    const clearBoard = document.querySelector("#clearBoard");
+    const trashZone = document.querySelector("#trashZone");
+    let customArtifacts = loadCustomArtifacts();
+    let nameOverrides = loadNameOverrides();
+    let currentFilter = "all";
+    let selectedArtifactId = null;
+
+    function allArtifacts() {
+      const namedBaseArtifacts = baseArtifacts.map((artifact) => ({
+        ...artifact,
+        name: nameOverrides[artifact.id] || artifact.name
+      }));
+      return [...namedBaseArtifacts, ...customArtifacts];
+    }
+
+    function loadCustomArtifacts() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_ARTIFACTS) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCustomArtifacts() {
+      localStorage.setItem(STORAGE_ARTIFACTS, JSON.stringify(customArtifacts));
+    }
+
+    function loadNameOverrides() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_NAMES) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveNameOverrides() {
+      localStorage.setItem(STORAGE_NAMES, JSON.stringify(nameOverrides));
+    }
+
+    function findArtifact(id) {
+      return allArtifacts().find((artifact) => artifact.id === id);
+    }
+
+    function deleteCustomArtifact(id) {
+      if (!id || id.startsWith("base-")) return;
+
+      customArtifacts = customArtifacts.filter((artifact) => artifact.id !== id);
+      selectedArtifactId = selectedArtifactId === id ? null : selectedArtifactId;
+      saveCustomArtifacts();
+
+      [...board.querySelectorAll(".slot")].forEach((slot) => {
+        if (slot.querySelector(`.artifact[data-id="${id}"]`)) {
+          slot.innerHTML = "";
+        }
+      });
+      saveBoard();
+      renderResults();
+    }
+
+    function artifactNode(artifact, placed = false) {
+      const [color, soft] = rarityStyle[artifact.rarity];
+      const item = document.createElement("div");
+      item.className = "artifact";
+      item.draggable = true;
+      item.dataset.id = artifact.id;
+      item.title = "더블클릭해서 이름 변경";
+      item.style.setProperty("--rarity", color);
+      item.style.setProperty("--rarity-soft", soft);
+
+      const icon = artifact.image
+        ? `<img src="${artifact.image}" alt="">`
+        : artifact.mark;
+
+      item.innerHTML = `
+        <div class="artifact-icon">${icon}</div>
+        <div class="artifact-name">${artifact.name}</div>
+      `;
+
+      item.addEventListener("dragstart", (event) => {
+        event.dataTransfer.setData("text/plain", artifact.id);
+        event.dataTransfer.effectAllowed = "copyMove";
+        if (placed) {
+          event.dataTransfer.setData("source-slot", item.parentElement.dataset.slot);
+        }
+      });
+
+      item.addEventListener("click", () => {
+        selectedArtifactId = artifact.id;
+        document.querySelectorAll(".artifact.selected").forEach((node) => node.classList.remove("selected"));
+        item.classList.add("selected");
+      });
+
+      item.addEventListener("dblclick", () => renameArtifact(artifact.id));
+      return item;
+    }
+
+    function renameArtifact(id) {
+      const artifact = findArtifact(id);
+      if (!artifact) return;
+
+      const nextName = prompt("새 이름을 입력하세요", artifact.name);
+      if (!nextName || !nextName.trim()) return;
+
+      const cleanName = nextName.trim();
+      if (id.startsWith("base-")) {
+        nameOverrides[id] = cleanName;
+        saveNameOverrides();
+      } else {
+        const target = customArtifacts.find((item) => item.id === id);
+        if (target) target.name = cleanName;
+        saveCustomArtifacts();
+      }
+
+      renderResults();
+      createBoard();
+    }
+
+    function renderResults() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const visible = allArtifacts().filter((artifact) => {
+        const filterMatches = currentFilter === "all" || artifact.rarity === currentFilter;
+        return filterMatches && artifact.name.toLowerCase().includes(keyword);
+      });
+
+      resultGrid.innerHTML = "";
+      if (visible.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "검색 결과가 없습니다";
+        resultGrid.append(empty);
+        return;
+      }
+      visible.forEach((artifact) => resultGrid.append(artifactNode(artifact)));
+    }
+
+    function createBoard() {
+      const saved = loadBoard();
+      board.innerHTML = "";
+
+      for (let i = 0; i < 42; i += 1) {
+        if (BOARD_HOLES.has(i)) {
+          const hole = document.createElement("div");
+          hole.className = "board-hole";
+          board.append(hole);
+          continue;
+        }
+
+        const slot = document.createElement("div");
+        slot.className = "slot";
+        slot.dataset.slot = String(i);
+
+        slot.addEventListener("dragover", (event) => {
+          event.preventDefault();
+          slot.classList.add("over");
+        });
+        slot.addEventListener("dragleave", () => slot.classList.remove("over"));
+        slot.addEventListener("drop", (event) => {
+          event.preventDefault();
+          slot.classList.remove("over");
+          const artifact = findArtifact(event.dataTransfer.getData("text/plain"));
+          const sourceSlot = event.dataTransfer.getData("source-slot");
+          if (!artifact) return;
+          if (sourceSlot && sourceSlot !== slot.dataset.slot) {
+            const source = board.querySelector(`[data-slot="${sourceSlot}"]`);
+            if (source) source.innerHTML = "";
+          }
+          placeArtifact(slot, artifact.id);
+        });
+        slot.addEventListener("click", (event) => {
+          if (event.target.closest(".artifact")) {
+            slot.innerHTML = "";
+            saveBoard();
+            return;
+          }
+          if (!selectedArtifactId) return;
+          placeArtifact(slot, selectedArtifactId);
+        });
+
+        const savedArtifactId = Array.isArray(saved) ? saved[i] : saved[String(i)];
+        if (savedArtifactId && findArtifact(savedArtifactId)) {
+          slot.append(artifactNode(findArtifact(savedArtifactId), true));
+        }
+
+        board.append(slot);
+      }
+    }
+
+    function placeArtifact(slot, artifactId) {
+      const artifact = findArtifact(artifactId);
+      if (!artifact) return;
+      slot.innerHTML = "";
+      slot.append(artifactNode(artifact, true));
+      saveBoard();
+    }
+
+    function loadBoard() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_BOARD) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveBoard() {
+      const placed = {};
+      [...board.querySelectorAll(".slot")].forEach((slot) => {
+        const item = slot.querySelector(".artifact");
+        if (item) placed[slot.dataset.slot] = item.dataset.id;
+      });
+      localStorage.setItem(STORAGE_BOARD, JSON.stringify(placed));
+    }
+
+    function setFilter(rarity) {
+      currentFilter = rarity;
+      document.querySelectorAll(".filter-btn").forEach((button) => {
+        button.classList.toggle("active", button.dataset.rarity === rarity);
+      });
+      renderResults();
+    }
+
+    function addImageArtifact(file) {
+      if (!file.type.startsWith("image/")) return;
+      if (currentFilter === "all") {
+        alert("등록할 등급 버튼을 먼저 선택하세요");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.addEventListener("load", () => {
+        const name = file.name.replace(/\.[^.]+$/, "") || "새 아티팩트";
+        const artifact = {
+          id: `custom-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          name,
+          rarity: currentFilter,
+          mark: name.slice(0, 1),
+          image: reader.result
+        };
+
+        customArtifacts.push(artifact);
+        selectedArtifactId = artifact.id;
+        saveCustomArtifacts();
+        renderResults();
+      });
+      reader.readAsDataURL(file);
+    }
+
+    document.querySelectorAll(".filter-btn").forEach((button) => {
+      button.addEventListener("click", () => setFilter(button.dataset.rarity));
+    });
+
+    searchInput.addEventListener("input", renderResults);
+    clearBoard.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_BOARD);
+      createBoard();
+    });
+
+    resultBox.addEventListener("dragover", (event) => {
+      if ([...event.dataTransfer.types].includes("Files")) {
+        event.preventDefault();
+        resultBox.classList.add("file-over");
+      }
+    });
+
+    resultBox.addEventListener("dragleave", () => resultBox.classList.remove("file-over"));
+    resultBox.addEventListener("drop", (event) => {
+      const files = [...event.dataTransfer.files];
+      if (files.length === 0) return;
+      event.preventDefault();
+      resultBox.classList.remove("file-over");
+      files.forEach(addImageArtifact);
+    });
+
+    trashZone.addEventListener("dragover", (event) => {
+      if ([...event.dataTransfer.types].includes("text/plain")) {
+        event.preventDefault();
+        trashZone.classList.add("over");
+      }
+    });
+
+    trashZone.addEventListener("dragleave", () => trashZone.classList.remove("over"));
+    trashZone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      trashZone.classList.remove("over");
+      deleteCustomArtifact(event.dataTransfer.getData("text/plain"));
+    });
+
+    createBoard();
+    renderResults();
+  </script>
+</body>
+</html>
